@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RefBoard</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400&family=Syne:wght@400;600;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0e0e;--bg2:#161616;--bg3:#1f1f1f;--bg4:#282828;
+  --line:rgba(255,255,255,0.07);--line2:rgba(255,255,255,0.14);
+  --text:#e8e6e0;--muted:rgba(232,230,224,0.38);
+  --accent:#c8f04a;--danger:#ff5c5c;
+  --gap:3px;--hh:58px;
+}
+html,body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;overflow-x:hidden}
+
+/* HEADER */
+header{
+  position:fixed;top:0;left:0;right:0;z-index:100;height:var(--hh);
+  display:flex;align-items:center;justify-content:space-between;padding:0 24px;
+  background:rgba(14,14,14,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);
+}
+.logo{font-size:12px;font-weight:700;letter-spacing:.2em;color:var(--accent);text-transform:uppercase}
+.header-right{display:flex;align-items:center;gap:10px}
+.header-meta{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)}
+.hbtn{
+  font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.07em;
+  color:var(--muted);background:none;border:1px solid var(--line2);
+  padding:5px 11px;border-radius:4px;cursor:pointer;transition:color .2s,border-color .2s;white-space:nowrap;
+}
+.hbtn:hover{color:var(--accent);border-color:var(--accent)}
+.hbtn.accent{color:var(--accent);border-color:rgba(200,240,74,.3)}
+.hbtn.accent:hover{background:rgba(200,240,74,.08)}
+
+/* VIEWS */
+#main-view,#project-view{padding-top:var(--hh)}
+#project-view{display:none}
+
+/* GRID PROJETOS */
+.projects-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:var(--gap);padding:var(--gap);
+}
+.project-thumb{
+  position:relative;aspect-ratio:16/9;overflow:hidden;
+  cursor:pointer;background:var(--bg3);animation:fadeUp .35s ease both;
+}
+.project-thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s cubic-bezier(.16,1,.3,1),filter .4s;filter:brightness(.8) saturate(.88)}
+.project-thumb:hover img{transform:scale(1.04);filter:brightness(1) saturate(1)}
+.pt-overlay{
+  position:absolute;inset:0;
+  background:linear-gradient(to top,rgba(0,0,0,.85) 0%,rgba(0,0,0,.1) 50%,transparent 100%);
+  opacity:0;transition:opacity .25s;display:flex;flex-direction:column;justify-content:flex-end;padding:14px;
+}
+.project-thumb:hover .pt-overlay{opacity:1}
+.pt-name{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;line-height:1.3}
+.pt-count{font-family:'DM Mono',monospace;font-size:10px;color:var(--accent);margin-top:3px}
+.pt-actions{display:flex;gap:5px;margin-top:10px}
+.pta{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.05em;padding:3px 8px;border-radius:3px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.55);color:rgba(255,255,255,.75);cursor:pointer;transition:all .15s}
+.pta:hover{background:rgba(255,255,255,.15);color:#fff}
+.pta.del:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+
+/* GRID REFS */
+.refs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap);padding:var(--gap)}
+.ref-item{position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--bg3);cursor:zoom-in;animation:fadeUp .3s ease both}
+.ref-item img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s cubic-bezier(.16,1,.3,1),filter .3s;filter:brightness(.86)}
+.ref-item:hover img{transform:scale(1.05);filter:brightness(1)}
+.ref-btns{position:absolute;top:8px;right:8px;display:flex;gap:4px;opacity:0;transition:opacity .2s}
+.ref-item:hover .ref-btns{opacity:1}
+.rbtn{height:26px;padding:0 9px;border-radius:4px;background:rgba(0,0,0,.75);border:1px solid rgba(255,255,255,.13);color:rgba(255,255,255,.8);font-size:10px;font-family:'DM Mono',monospace;letter-spacing:.04em;cursor:pointer;display:flex;align-items:center;transition:background .15s,color .15s,border-color .15s;white-space:nowrap}
+.rbtn.del:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
+.rbtn.cov:hover{background:var(--accent);color:#000;border-color:var(--accent)}
+.ref-item.dragging{opacity:.35}
+.ref-item.drag-over{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* ADD CARDS */
+.add-card{background:var(--bg2);border:1px dashed rgba(255,255,255,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;gap:7px;transition:border-color .2s,background .2s}
+.add-card.proj-add{aspect-ratio:16/9}
+.add-card.ref-add{aspect-ratio:16/9}
+.add-card:hover{border-color:var(--accent);background:var(--bg3)}
+.add-ico{font-size:20px;color:rgba(255,255,255,.1);transition:color .2s;line-height:1}
+.add-card:hover .add-ico{color:var(--accent)}
+.add-lbl{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+
+/* PROJECT HEADER */
+.proj-header{padding:18px 24px 14px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line)}
+.back-btn{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);background:none;border:none;cursor:pointer;letter-spacing:.06em;transition:color .2s;padding:0}
+.back-btn:hover{color:var(--accent)}
+#proj-title{font-size:15px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:none;border:none;color:var(--text);font-family:'Syne',sans-serif;cursor:text;border-bottom:1px solid transparent;transition:border-color .2s;padding:2px 4px;outline:none}
+#proj-title:focus{border-bottom-color:var(--accent)}
+.proj-count{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap}
+
+/* LIGHTBOX */
+#lightbox{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.97);align-items:center;justify-content:center;cursor:zoom-out}
+#lightbox.open{display:flex}
+#lb-img{max-width:92vw;max-height:92vh;object-fit:contain;user-select:none}
+.lb-x{position:fixed;top:18px;right:22px;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);background:none;border:none;cursor:pointer;letter-spacing:.1em;transition:color .2s}
+.lb-x:hover{color:var(--accent)}
+.lb-nav{position:fixed;top:50%;transform:translateY(-50%);background:none;border:1px solid var(--line2);color:var(--muted);font-size:22px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:color .2s,border-color .2s;z-index:301}
+.lb-nav:hover{color:var(--accent);border-color:var(--accent)}
+#lb-prev{left:16px}
+#lb-next{right:16px}
+#lb-counter{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.75);align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--bg3);border:1px solid var(--line2);border-radius:10px;padding:28px;width:360px;display:flex;flex-direction:column;gap:14px}
+.modal h3{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text)}
+.modal p{font-size:12px;color:var(--muted);line-height:1.6;font-family:'DM Mono',monospace}
+.modal input{background:var(--bg4);border:1px solid var(--line2);border-radius:5px;padding:10px 12px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;outline:none;transition:border-color .2s}
+.modal input:focus{border-color:var(--accent)}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+.mbtn{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.07em;padding:7px 14px;border-radius:4px;cursor:pointer;transition:all .15s;border:1px solid var(--line2);background:none;color:var(--muted)}
+.mbtn:hover{color:var(--text);border-color:rgba(255,255,255,.3)}
+.mbtn.primary{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+.mbtn.primary:hover{background:#d8ff5a}
+.mbtn.danger{color:var(--danger);border-color:rgba(255,92,92,.3)}
+.mbtn.danger:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
+
+/* BACKUP MODAL */
+.backup-options{display:flex;flex-direction:column;gap:8px}
+.backup-option{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--bg4);border:1px solid var(--line2);border-radius:7px;
+  padding:14px 16px;cursor:pointer;transition:border-color .2s,background .2s;
+}
+.backup-option:hover{border-color:var(--accent);background:var(--bg3)}
+.bo-left{display:flex;flex-direction:column;gap:3px}
+.bo-title{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--text)}
+.bo-desc{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);line-height:1.4}
+.bo-icon{font-size:18px;color:var(--muted)}
+.backup-option:hover .bo-icon{color:var(--accent)}
+.divider{height:1px;background:var(--line);margin:4px 0}
+
+/* TOAST */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(10px);font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.06em;background:var(--bg4);border:1px solid var(--line2);color:var(--muted);padding:9px 18px;border-radius:6px;opacity:0;transition:opacity .25s,transform .25s;z-index:600;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* SEARCH */
+#search-wrap{padding:12px 24px 0;display:none}
+#search-input{width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:6px;padding:9px 14px;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;outline:none;transition:border-color .2s;letter-spacing:.04em}
+#search-input:focus{border-color:var(--accent)}
+
+/* EMPTY STATE */
+.empty-state{
+  grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:80px 24px;gap:12px;
+}
+.empty-title{font-size:14px;font-weight:600;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.empty-sub{font-family:'DM Mono',monospace;font-size:11px;color:rgba(232,230,224,.2);text-align:center;line-height:1.7}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:1100px){.projects-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:800px){.projects-grid{grid-template-columns:repeat(2,1fr)}.refs-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.projects-grid{grid-template-columns:1fr}.refs-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">RefBoard</span>
+  <div class="header-right">
+    <span class="header-meta" id="header-meta"></span>
+    <button class="hbtn" onclick="toggleSearch()">buscar</button>
+    <button class="hbtn accent" onclick="openBackup()">backup</button>
+    <button class="hbtn" onclick="openNewProject()">+ projeto</button>
+  </div>
+</header>
+
+<div id="search-wrap">
+  <input id="search-input" placeholder="buscar projeto..." oninput="filterProjects(this.value)">
+</div>
+
+<div id="main-view">
+  <div class="projects-grid" id="projects-grid"></div>
+</div>
+
+<div id="project-view">
+  <div class="proj-header">
+    <button class="back-btn" onclick="goBack()">← voltar</button>
+    <input id="proj-title" type="text" value=""
+      onblur="renameCurrentProject(this.value)"
+      onkeydown="if(event.key==='Enter')this.blur()">
+    <span class="proj-count" id="proj-count"></span>
+  </div>
+  <div class="refs-grid" id="refs-grid"></div>
+</div>
+
+<!-- LIGHTBOX -->
+<div id="lightbox" onclick="closeLb()">
+  <button class="lb-x" onclick="closeLb()">fechar ✕</button>
+  <button class="lb-nav" id="lb-prev" onclick="lbNav(-1,event)">‹</button>
+  <img id="lb-img" src="" alt="">
+  <button class="lb-nav" id="lb-next" onclick="lbNav(1,event)">›</button>
+  <span id="lb-counter"></span>
+</div>
+
+<!-- MODAL NOVO PROJETO -->
+<div class="modal-bg" id="modal-new">
+  <div class="modal">
+    <h3>Novo Projeto</h3>
+    <input id="modal-input" type="text" placeholder="nome do projeto..." maxlength="60"
+      onkeydown="if(event.key==='Enter')confirmNewProject()">
+    <div class="modal-btns">
+      <button class="mbtn" onclick="closeModal('modal-new')">cancelar</button>
+      <button class="mbtn primary" onclick="confirmNewProject()">criar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BACKUP -->
+<div class="modal-bg" id="modal-backup">
+  <div class="modal">
+    <h3>Backup</h3>
+    <p>Salve um arquivo com todas as suas imagens e projetos. Para restaurar, importe o mesmo arquivo.</p>
+    <div class="backup-options">
+      <div class="backup-option" onclick="exportData()">
+        <div class="bo-left">
+          <div class="bo-title">Exportar backup</div>
+          <div class="bo-desc">Baixa um arquivo .json com tudo.<br>Guarde em lugar seguro.</div>
+        </div>
+        <span class="bo-icon">↓</span>
+      </div>
+      <div class="backup-option" onclick="triggerImport()">
+        <div class="bo-left">
+          <div class="bo-title">Importar backup</div>
+          <div class="bo-desc">Restaura a partir de um arquivo .json<br>exportado anteriormente.</div>
+        </div>
+        <span class="bo-icon">↑</span>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="modal-btns">
+      <button class="mbtn" onclick="closeModal('modal-backup')">fechar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<input type="file" id="file-input" accept="image/*" multiple style="display:none" onchange="handleFiles(this.files)">
+<input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(this.files[0])">
+
+<script>
+const STORE_KEY='refboard_v3';
+function load(){try{return JSON.parse(localStorage.getItem(STORE_KEY))||[]}catch{return[]}}
+function save(d){
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(d))}
+  catch(e){if(e.name==='QuotaExceededError')toast('Armazenamento cheio. Use imagens menores ou faça backup e limpe alguns projetos.',4000)}
+}
+
+let PROJECTS=load();
+let currentProjId=null,lbImages=[],lbIndex=0,dragSrcIndex=null,uploadTargetId=null,searchActive=false;
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2)}
+function toast(msg,dur=2400){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),dur)}
+function toBase64(f){return new Promise(r=>{const fr=new FileReader();fr.onload=e=>r(e.target.result);fr.readAsDataURL(f)})}
+function getProj(id){return PROJECTS.find(p=>p.id===id)}
+
+// ── EXPORT ────────────────────────────────────────────────────────────
+function exportData(){
+  if(!PROJECTS.length){toast('Nenhum projeto para exportar.');return}
+  const data=JSON.stringify({version:1,exported:new Date().toISOString(),projects:PROJECTS});
+  const blob=new Blob([data],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  const date=new Date().toISOString().slice(0,10);
+  a.href=url;a.download=`refboard-backup-${date}.json`;
+  a.click();URL.revokeObjectURL(url);
+  toast('Backup exportado ✓ — guarde o arquivo em lugar seguro.');
+  closeModal('modal-backup');
+}
+
+// ── IMPORT ────────────────────────────────────────────────────────────
+function triggerImport(){
+  document.getElementById('import-input').value='';
+  document.getElementById('import-input').click();
+}
+
+function importData(file){
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      if(!data.projects||!Array.isArray(data.projects))throw new Error('Arquivo inválido');
+      const incoming=data.projects;
+      const existingIds=new Set(PROJECTS.map(p=>p.id));
+      let added=0,updated=0;
+      incoming.forEach(p=>{
+        if(existingIds.has(p.id)){
+          // merge: mantém projetos existentes, adiciona refs novas
+          const existing=getProj(p.id);
+          const existingRefs=new Set(existing.refs);
+          p.refs.forEach(r=>{if(!existingRefs.has(r)){existing.refs.push(r);updated++}});
+        } else {
+          PROJECTS.push(p);added++;
+        }
+      });
+      save(PROJECTS);
+      renderProjects();
+      closeModal('modal-backup');
+      toast(`Importado: ${added} projeto${added!==1?'s':''} novo${added!==1?'s':''}, ${updated} imagem${updated!==1?'ns':''} adicionada${updated!==1?'s':''} ✓`,3500);
+    }catch{toast('Erro ao ler o arquivo. Verifique se é um backup válido do RefBoard.')}
+  };
+  reader.readAsText(file);
+}
+
+// ── RENDER PROJETOS ───────────────────────────────────────────────────
+function renderProjects(filter=''){
+  const grid=document.getElementById('projects-grid');
+  grid.innerHTML='';
+  const list=filter?PROJECTS.filter(p=>p.name.toLowerCase().includes(filter.toLowerCase())):PROJECTS;
+  document.getElementById('header-meta').textContent=`${PROJECTS.length} projeto${PROJECTS.length!==1?'s':''}`;
+
+  if(!list.length&&!filter){
+    const empty=document.createElement('div');
+    empty.className='empty-state';
+    empty.innerHTML=`
+      <div class="empty-title">Nenhum projeto ainda</div>
+      <div class="empty-sub">Clique em "+ projeto" para começar.<br>Suas referências ficam salvas aqui.</div>`;
+    grid.appendChild(empty);
+  }
+
+  list.forEach((p,i)=>{
+    const el=document.createElement('div');
+    el.className='project-thumb';
+    el.style.animationDelay=(i*.025)+'s';
+    el.innerHTML=`
+      <img src="${p.cover||''}" alt="${p.name}" loading="lazy" onerror="this.style.display='none'">
+      <div class="pt-overlay">
+        <div class="pt-name">${p.name}</div>
+        <div class="pt-count">${p.refs.length} ref${p.refs.length!==1?'s':''}</div>
+        <div class="pt-actions">
+          <button class="pta" onclick="event.stopPropagation();openRename(${JSON.stringify(p.id)})">renomear</button>
+          <button class="pta del" onclick="event.stopPropagation();deleteProject(${JSON.stringify(p.id)})">deletar</button>
+        </div>
+      </div>`;
+    el.onclick=()=>openProject(p.id);
+    grid.appendChild(el);
+  });
+
+  if(!filter){
+    const add=document.createElement('div');
+    add.className='add-card proj-add';
+    add.innerHTML='<span class="add-ico">+</span><span class="add-lbl">novo projeto</span>';
+    add.onclick=openNewProject;
+    grid.appendChild(add);
+  }
+}
+
+// ── BUSCA ─────────────────────────────────────────────────────────────
+function toggleSearch(){
+  searchActive=!searchActive;
+  const w=document.getElementById('search-wrap');
+  w.style.display=searchActive?'block':'none';
+  if(searchActive)document.getElementById('search-input').focus();
+  else{document.getElementById('search-input').value='';renderProjects()}
+}
+function filterProjects(v){renderProjects(v)}
+
+// ── ABRIR PROJETO ─────────────────────────────────────────────────────
+function openProject(id){
+  currentProjId=id;
+  const p=getProj(id);
+  document.getElementById('proj-title').value=p.name;
+  document.getElementById('header-meta').textContent=p.name;
+  renderRefs(p);
+  document.getElementById('main-view').style.display='none';
+  document.getElementById('project-view').style.display='block';
+  document.getElementById('search-wrap').style.display='none';
+  window.scrollTo(0,0);
+}
+
+function goBack(){
+  currentProjId=null;
+  document.getElementById('project-view').style.display='none';
+  document.getElementById('main-view').style.display='block';
+  if(searchActive)document.getElementById('search-wrap').style.display='block';
+  renderProjects(document.getElementById('search-input').value);
+  window.scrollTo(0,0);
+}
+
+// ── RENDER REFS ───────────────────────────────────────────────────────
+function renderRefs(p){
+  const grid=document.getElementById('refs-grid');
+  grid.innerHTML='';
+  document.getElementById('proj-count').textContent=`${p.refs.length} imagens`;
+
+  p.refs.forEach((url,i)=>{
+    const el=document.createElement('div');
+    el.className='ref-item';
+    el.draggable=true;
+    el.style.animationDelay=(i*.02)+'s';
+    el.innerHTML=`
+      <img src="${url}" loading="lazy" alt="ref ${i+1}">
+      <div class="ref-btns">
+        <button class="rbtn cov" onclick="event.stopPropagation();setCover(${JSON.stringify(p.id)},${i})">usar como capa</button>
+        <button class="rbtn del" onclick="event.stopPropagation();deleteRef(${JSON.stringify(p.id)},${i})">✕</button>
+      </div>`;
+    el.onclick=()=>openLb(p.refs,i);
+    el.addEventListener('dragstart',e=>{dragSrcIndex=i;el.classList.add('dragging');e.dataTransfer.effectAllowed='move'});
+    el.addEventListener('dragend',()=>{el.classList.remove('dragging');grid.querySelectorAll('.ref-item').forEach(x=>x.classList.remove('drag-over'))});
+    el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('drag-over')});
+    el.addEventListener('dragleave',()=>el.classList.remove('drag-over'));
+    el.addEventListener('drop',e=>{
+      e.preventDefault();el.classList.remove('drag-over');
+      if(dragSrcIndex===null||dragSrcIndex===i)return;
+      const proj=getProj(currentProjId);
+      const moved=proj.refs.splice(dragSrcIndex,1)[0];
+      proj.refs.splice(i,0,moved);
+      save(PROJECTS);renderRefs(proj);
+    });
+    grid.appendChild(el);
+  });
+
+  const add=document.createElement('div');
+  add.className='add-card ref-add';
+  add.innerHTML='<span class="add-ico">+</span><span class="add-lbl">adicionar imagens</span>';
+  add.onclick=()=>{uploadTargetId=p.id;document.getElementById('file-input').value='';document.getElementById('file-input').click()};
+  grid.appendChild(add);
+}
+
+// ── UPLOAD ────────────────────────────────────────────────────────────
+async function handleFiles(files){
+  if(!files.length)return;
+  const proj=getProj(uploadTargetId);
+  if(!proj)return;
+  const arr=Array.from(files);
+  toast(`carregando ${arr.length} imagem${arr.length>1?'ns':''}...`,9000);
+  for(const f of arr){
+    try{proj.refs.push(await toBase64(f))}
+    catch{toast('erro ao carregar uma imagem')}
+  }
+  if(!proj.cover&&proj.refs.length)proj.cover=proj.refs[0];
+  save(PROJECTS);renderRefs(proj);
+  toast(`${arr.length} imagem${arr.length>1?'ns adicionadas':' adicionada'} ✓`);
+}
+
+// ── CAPA ──────────────────────────────────────────────────────────────
+function setCover(id,idx){const p=getProj(id);p.cover=p.refs[idx];save(PROJECTS);toast('capa atualizada ✓')}
+
+// ── DELETE ────────────────────────────────────────────────────────────
+function deleteRef(id,idx){
+  const p=getProj(id);
+  p.refs.splice(idx,1);
+  if(p.cover&&!p.refs.includes(p.cover))p.cover=p.refs[0]||'';
+  save(PROJECTS);renderRefs(p);toast('imagem removida');
+}
+function deleteProject(id){
+  const p=getProj(id);
+  if(!confirm(`Deletar "${p.name}" e todas as suas referências?`))return;
+  PROJECTS=PROJECTS.filter(x=>x.id!==id);
+  save(PROJECTS);renderProjects();toast('projeto deletado');
+}
+
+// ── RENAME ────────────────────────────────────────────────────────────
+function renameCurrentProject(val){
+  if(!currentProjId)return;
+  const p=getProj(currentProjId),t=val.trim();
+  if(!t||t===p.name)return;
+  p.name=t;save(PROJECTS);toast('renomeado ✓');
+}
+function openRename(id){openProject(id);setTimeout(()=>document.getElementById('proj-title').focus(),100)}
+
+// ── NOVO PROJETO ──────────────────────────────────────────────────────
+function openNewProject(){
+  document.getElementById('modal-input').value='';
+  document.getElementById('modal-new').classList.add('open');
+  setTimeout(()=>document.getElementById('modal-input').focus(),80);
+}
+function confirmNewProject(){
+  const name=document.getElementById('modal-input').value.trim();
+  if(!name)return;
+  const p={id:uid(),name,cover:'',refs:[]};
+  PROJECTS.push(p);save(PROJECTS);
+  closeModal('modal-new');renderProjects();
+  toast(`"${name}" criado ✓`);
+  openProject(p.id);
+}
+
+// ── BACKUP MODAL ──────────────────────────────────────────────────────
+function openBackup(){document.getElementById('modal-backup').classList.add('open')}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+
+// ── LIGHTBOX ──────────────────────────────────────────────────────────
+function openLb(imgs,idx){
+  lbImages=imgs;lbIndex=idx;
+  document.getElementById('lb-img').src=imgs[idx];
+  document.getElementById('lb-counter').textContent=`${idx+1} / ${imgs.length}`;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLb(){document.getElementById('lightbox').classList.remove('open')}
+function lbNav(dir,e){
+  e.stopPropagation();
+  lbIndex=(lbIndex+dir+lbImages.length)%lbImages.length;
+  document.getElementById('lb-img').src=lbImages[lbIndex];
+  document.getElementById('lb-counter').textContent=`${lbIndex+1} / ${lbImages.length}`;
+}
+
+// ── KEYBOARD ──────────────────────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('lightbox').classList.contains('open')){
+    if(e.key==='Escape')closeLb();
+    if(e.key==='ArrowRight')lbNav(1,{stopPropagation:()=>{}});
+    if(e.key==='ArrowLeft')lbNav(-1,{stopPropagation:()=>{}});
+    return;
+  }
+  if(e.key==='Escape'){
+    closeModal('modal-new');
+    closeModal('modal-backup');
+  }
+});
+document.querySelectorAll('.modal-bg').forEach(m=>{
+  m.addEventListener('click',function(e){if(e.target===this)closeModal(this.id)})
+});
+
+renderProjects();
+</script>
+</body>
+</html>
